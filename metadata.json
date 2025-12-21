@@ -1,0 +1,5 @@
+{
+  "name": "BTC AI Sentiment Analyzer",
+  "description": "Real-time Bitcoin analysis using Gemini AI with Google Search Grounding to determine market sentiment and price trends.",
+  "requestFramePermissions": []
+}
