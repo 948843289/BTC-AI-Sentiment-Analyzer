@@ -41,6 +41,12 @@ export interface TradingSetup {
   stopLoss: string;
   invalidation: string;
   confidenceScore: number;
+  confidenceDecomposition?: {
+    tech: number;
+    macro: number;
+    onChain: number;
+    sentiment: number;
+  };
   confluenceFactors: string[];
   riskRewardRatio: string;
   supportPrice: string;
@@ -51,6 +57,8 @@ export interface OnChainAnalysis {
   whaleBehavior: 'Accumulation' | 'Distribution' | 'Dormant';
   exchangeFlow: 'Inflow' | 'Outflow' | 'Neutral';
   summary: string;
+  communityBuzzScore?: number; // 0-100
+  whaleAccumScore?: number; // 0-100
 }
 
 export interface RiskAssessment {
@@ -61,6 +69,13 @@ export interface RiskAssessment {
   leverageRisk: number;
   overallScore: number;
   riskLevel: 'Low' | 'Moderate' | 'High' | 'Extreme';
+  riskAttribution?: string;
+}
+
+export interface EvidenceItem {
+  point: string;
+  source: string;
+  url?: string;
 }
 
 export interface OnChainEvent {
@@ -103,6 +118,7 @@ export interface AnalysisResult {
   analysisSummary: string;
   bullishFactors: string[];
   bearishFactors: string[];
+  evidenceChain?: EvidenceItem[];
   newsHighlights: NewsItem[];
   groundingSources?: GroundingSource[];
   timestamp: string;

@@ -1,6 +1,7 @@
+
 import React from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
-import { ShieldAlert, AlertTriangle } from 'lucide-react';
+import { ShieldAlert, AlertTriangle, Info } from 'lucide-react';
 import { RiskAssessment, Language } from '../types';
 import { translations } from '../translations';
 
@@ -22,69 +23,96 @@ export const RiskRadar: React.FC<RiskRadarProps> = ({ data, lang }) => {
 
   let levelColor = 'text-yellow-400';
   let levelBg = 'bg-yellow-500/20';
-  if (data.riskLevel === 'Low') { levelColor = 'text-green-400'; levelBg = 'bg-green-500/20'; }
-  else if (data.riskLevel === 'High') { levelColor = 'text-orange-400'; levelBg = 'bg-orange-500/20'; }
-  else if (data.riskLevel === 'Extreme') { levelColor = 'text-red-500'; levelBg = 'bg-red-500/20'; }
+  let levelBorder = 'border-yellow-500/30';
+  
+  if (data.riskLevel === 'Low') { 
+      levelColor = 'text-green-400'; levelBg = 'bg-green-500/10'; levelBorder = 'border-green-500/30';
+  } else if (data.riskLevel === 'High') { 
+      levelColor = 'text-orange-400'; levelBg = 'bg-orange-500/10'; levelBorder = 'border-orange-500/30';
+  } else if (data.riskLevel === 'Extreme') { 
+      levelColor = 'text-red-500'; levelBg = 'bg-red-500/10'; levelBorder = 'border-red-500/30';
+  }
+
+  // 获取主要风险因子
+  const topRisks = Object.entries({
+    [t.volRisk]: data.volatilityRisk,
+    [t.sentRisk]: data.sentimentRisk,
+    [t.chainRisk]: data.onChainRisk,
+    [t.macRisk]: data.macroRisk,
+    [t.levRisk]: data.leverageRisk
+  }).sort((a, b) => b[1] - a[1]).slice(0, 2);
 
   return (
-    <div className="bg-slate-800 p-5 rounded-xl border border-slate-700 shadow-lg flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4 border-b border-slate-700/50 pb-3">
-        <div className="flex items-center gap-2">
-            <ShieldAlert className={`w-5 h-5 ${levelColor}`} />
-            <h3 className="font-bold text-slate-100">{t.radarTitle}</h3>
+    <div className="bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-2xl flex flex-col h-full relative overflow-hidden group">
+      <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+        <ShieldAlert className="w-24 h-24" />
+      </div>
+
+      <div className="flex items-center justify-between mb-6 border-b border-slate-700/50 pb-4 relative z-10">
+        <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-xl ${levelBg} ${levelBorder} border`}>
+                <ShieldAlert className={`w-5 h-5 ${levelColor}`} />
+            </div>
+            <h3 className="font-black text-slate-100 uppercase tracking-widest text-sm">{t.radarTitle}</h3>
         </div>
-        <div className={`px-2 py-1 rounded text-xs font-bold ${levelBg} ${levelColor}`}>
+        <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${levelBg} ${levelColor} border ${levelBorder} shadow-lg`}>
             {data.riskLevel}
         </div>
       </div>
 
-      <div className="flex-1 min-h-[220px] -ml-4 relative">
+      <div className="flex-1 min-h-[240px] relative">
         <ResponsiveContainer width="100%" height="100%">
-          <RadarChart cx="50%" cy="50%" outerRadius="70%" data={chartData}>
-            <PolarGrid stroke="#334155" />
+          <RadarChart cx="50%" cy="50%" outerRadius="75%" data={chartData}>
+            <PolarGrid stroke="#334155" strokeWidth={1} />
             <PolarAngleAxis 
                 dataKey="subject" 
-                tick={{ fill: '#94a3b8', fontSize: 10 }} 
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 800 }} 
             />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
             <Radar
               name="Risk Score"
               dataKey="A"
-              stroke="#ef4444"
-              strokeWidth={2}
-              fill="#ef4444"
+              stroke={data.overallScore > 70 ? '#ef4444' : '#6366f1'}
+              strokeWidth={3}
+              fill={data.overallScore > 70 ? '#ef4444' : '#6366f1'}
               fillOpacity={0.3}
+              animationBegin={500}
+              animationDuration={1500}
             />
           </RadarChart>
         </ResponsiveContainer>
         
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none mt-2">
-            <div className="text-[10px] text-slate-500">{t.overallScore}</div>
-            <div className={`text-xl font-bold ${levelColor}`}>{data.overallScore}</div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none bg-slate-800/80 backdrop-blur-sm p-2 rounded-full border border-slate-700 w-16 h-16 flex flex-col items-center justify-center shadow-inner">
+            <div className="text-[8px] text-slate-500 font-bold uppercase tracking-tighter">{t.overallScore}</div>
+            <div className={`text-lg font-black ${levelColor}`}>{data.overallScore}</div>
         </div>
       </div>
 
-      <div className="mt-2 bg-slate-900/50 p-2 rounded border border-slate-700/50 flex items-start gap-2">
-        <AlertTriangle className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
-        <p className="text-[10px] text-slate-400 leading-tight">
-            {t.riskDesc}
-            <br/>
-            {t.riskSource}
-            <span className="text-slate-300 ml-1">
-                {Object.entries(data)
-                    .filter(([k, v]) => typeof v === 'number' && v > 60 && k !== 'overallScore')
-                    .map(([k]) => {
-                        if (k === 'volatilityRisk') return t.volRisk;
-                        if (k === 'sentimentRisk') return t.sentRisk;
-                        if (k === 'onChainRisk') return t.chainRisk;
-                        if (k === 'macroRisk') return t.macRisk;
-                        if (k === 'leverageRisk') return t.levRisk;
-                        return '';
-                    })
-                    .filter(Boolean)
-                    .join(', ') || t.noExtremeRisk}
-            </span>
-        </p>
+      {/* 风险归因区 */}
+      <div className="mt-6 space-y-4 relative z-10">
+        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-700/50">
+            <h4 className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-3 flex items-center gap-2">
+                <Info className="w-3.5 h-3.5 text-indigo-400" /> {t.riskAttribution}
+            </h4>
+            <div className="space-y-3">
+                {topRisks.map(([name, score], i) => (
+                    <div key={i} className="space-y-1.5">
+                        <div className="flex justify-between text-xs">
+                            <span className="text-slate-300 font-bold">{name}</span>
+                            <span className={`font-mono font-bold ${score > 70 ? 'text-red-400' : 'text-slate-400'}`}>{score}%</span>
+                        </div>
+                        <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                            <div className={`h-full transition-all duration-1000 ${score > 70 ? 'bg-red-500' : 'bg-indigo-500'}`} style={{ width: `${score}%` }}></div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            {data.riskAttribution && (
+                <p className="text-[11px] text-slate-400 mt-4 leading-relaxed italic border-t border-slate-700 pt-3">
+                    "{data.riskAttribution}"
+                </p>
+            )}
+        </div>
       </div>
     </div>
   );

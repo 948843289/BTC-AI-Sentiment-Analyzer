@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Send, ShieldCheck, AlertOctagon, TrendingUp, Fish, UserCircle } from 'lucide-react';
+import { Send, ShieldCheck, AlertOctagon, TrendingUp, Fish, MessageSquare, Bot } from 'lucide-react';
 import { AnalysisResult, PersonalizedAnalysisResponse, Language } from '../types';
 import { analyzeUserStrategy } from '../services/geminiService';
 import { translations } from '../translations';
@@ -16,12 +16,19 @@ export const PersonalizedStrategy: React.FC<PersonalizedStrategyProps> = ({ curr
   const [result, setResult] = useState<PersonalizedAnalysisResponse | null>(null);
   const t = translations[lang];
 
-  const handleAnalyze = async () => {
-    if (!input.trim()) return;
+  const presets = [
+    t.scenarioBroken,
+    t.scenarioAth, // 已修复 typo
+    t.scenarioEtf
+  ];
+
+  const handleAnalyze = async (query?: string) => {
+    const finalQuery = query || input;
+    if (!finalQuery.trim()) return;
     setLoading(true);
     setResult(null);
     try {
-      const data = await analyzeUserStrategy(input, currentContext, lang);
+      const data = await analyzeUserStrategy(finalQuery, currentContext, lang);
       setResult(data);
     } catch (e) {
       console.error(e);
@@ -30,8 +37,11 @@ export const PersonalizedStrategy: React.FC<PersonalizedStrategyProps> = ({ curr
     }
   };
 
-  // Helper to determine styling based on numeric score rather than string matching
-  // which ensures compatibility with localized responses
+  const handlePresetClick = (p: string) => {
+      setInput(p);
+      handleAnalyze(p);
+  };
+
   const getRiskStyle = (score: number) => {
       if (score >= 70) {
           return {
@@ -58,123 +68,135 @@ export const PersonalizedStrategy: React.FC<PersonalizedStrategyProps> = ({ curr
   };
 
   return (
-    <div className="bg-slate-800 rounded-xl border border-indigo-500/30 shadow-lg overflow-hidden flex flex-col md:flex-row mt-6">
-      {/* Left / Top: Input Section */}
-      <div className="p-6 md:w-1/3 bg-slate-900/50 border-b md:border-b-0 md:border-r border-slate-700">
-        <div className="flex items-center gap-2 mb-4">
-           <UserCircle className="w-6 h-6 text-indigo-400" />
-           <h3 className="text-lg font-bold text-slate-100">{t.personalizedTitle}</h3>
+    <div className="bg-slate-800 rounded-[2rem] border border-indigo-500/30 shadow-2xl overflow-hidden flex flex-col lg:flex-row mt-10">
+      {/* 输入区域 */}
+      <div className="p-8 lg:w-2/5 bg-slate-900/50 border-b lg:border-b-0 lg:border-r border-slate-700">
+        <div className="flex items-center gap-3 mb-6">
+           <div className="p-2 bg-indigo-500/10 rounded-xl">
+               <MessageSquare className="w-6 h-6 text-indigo-400" />
+           </div>
+           <h3 className="text-xl font-black text-slate-100">{t.personalizedTitle}</h3>
         </div>
-        <p className="text-sm text-slate-400 mb-4">
+        
+        <p className="text-sm text-slate-400 mb-6 leading-relaxed">
           {t.personalizedDesc}
         </p>
+
+        <div className="mb-6 space-y-3">
+            <h4 className="text-[10px] text-slate-500 font-black uppercase tracking-widest">{t.presetScenarios}</h4>
+            <div className="flex flex-wrap gap-2">
+                {presets.map((p, idx) => (
+                    <button 
+                        key={idx} 
+                        onClick={() => handlePresetClick(p)}
+                        className="text-[11px] px-3 py-1.5 bg-slate-800 hover:bg-indigo-600 rounded-lg border border-slate-700 transition-all text-slate-400 hover:text-white font-medium shadow-sm"
+                    >
+                        {p}
+                    </button>
+                ))}
+            </div>
+        </div>
         
         <div className="relative">
           <textarea
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors resize-none h-32"
+            className="w-full bg-slate-800 border-2 border-slate-700 rounded-2xl p-4 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 transition-all resize-none h-40 shadow-inner"
             placeholder={t.inputPlaceholder}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleAnalyze();
-                }
-            }}
           />
           <button
-            onClick={handleAnalyze}
+            onClick={() => handleAnalyze()}
             disabled={loading || !input.trim()}
-            className={`absolute bottom-3 right-3 p-2 rounded-lg transition-all ${
+            className={`absolute bottom-4 right-4 p-3 rounded-xl transition-all ${
                 loading || !input.trim() 
                 ? 'bg-slate-700 text-slate-500 cursor-not-allowed' 
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'
+                : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-xl shadow-indigo-500/30 active:scale-95'
             }`}
           >
-            {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : <Send className="w-4 h-4" />}
+            {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : <Send className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Right / Bottom: Result Section */}
-      <div className="flex-1 p-6 relative">
+      {/* 结果区域 */}
+      <div className="flex-1 p-8 bg-slate-800 relative">
         {!result && !loading && (
-             <div className="h-full flex flex-col items-center justify-center text-slate-500 space-y-3 opacity-50">
-                <ShieldCheck className="w-12 h-12" />
-                <p>{t.waitStrategy}</p>
+             <div className="h-full flex flex-col items-center justify-center text-slate-600 space-y-4 opacity-40">
+                <ShieldCheck className="w-16 h-16" />
+                <p className="font-black uppercase tracking-widest text-xs">{t.waitStrategy}</p>
              </div>
         )}
 
         {loading && (
-            <div className="h-full flex flex-col items-center justify-center space-y-4">
-                <div className="flex space-x-2">
-                    <div className="w-3 h-3 bg-indigo-500 rounded-full animate-bounce delay-0"></div>
-                    <div className="w-3 h-3 bg-purple-500 rounded-full animate-bounce delay-150"></div>
-                    <div className="w-3 h-3 bg-pink-500 rounded-full animate-bounce delay-300"></div>
+            <div className="h-full flex flex-col items-center justify-center space-y-6">
+                <div className="relative">
+                    <div className="w-16 h-16 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
+                    <Bot className="absolute inset-0 m-auto w-6 h-6 text-indigo-400 animate-pulse" />
                 </div>
-                <p className="text-sm text-slate-400 animate-pulse">{t.analyzingStrategy}</p>
+                <p className="text-sm font-bold text-slate-400 animate-pulse uppercase tracking-[0.2em]">{t.analyzingStrategy}</p>
             </div>
         )}
 
         {result && !loading && (
-            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                {/* Risk Header */}
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                        <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${getRiskStyle(result.riskAssessment.score).bg} ${getRiskStyle(result.riskAssessment.score).text} ${getRiskStyle(result.riskAssessment.score).border}`}>
+            <div className="animate-in fade-in zoom-in duration-500 space-y-6">
+                <div className="flex items-center justify-between bg-slate-900/40 p-5 rounded-2xl border border-slate-700/50">
+                    <div className="space-y-1">
+                        <div className={`text-[10px] font-black uppercase tracking-widest ${getRiskStyle(result.riskAssessment.score).text}`}>
                             {result.riskAssessment.level}
                         </div>
-                        <span className="text-sm text-slate-400 font-mono">{t.riskScore}: {result.riskAssessment.score}/100</span>
+                        <div className="text-2xl font-black text-white">{t.riskScore}: {result.riskAssessment.score}/100</div>
                     </div>
-                    {/* Visual Decor */}
                     {getRiskStyle(result.riskAssessment.score).icon}
                 </div>
 
-                <p className="text-slate-300 text-sm mb-5 leading-relaxed font-medium">
-                    {result.riskAssessment.explanation}
-                </p>
+                <div className="bg-indigo-500/5 p-5 rounded-2xl border border-indigo-500/10 italic text-slate-300 leading-relaxed font-medium">
+                    "{result.riskAssessment.explanation}"
+                </div>
 
-                <div className="grid md:grid-cols-2 gap-4 mb-5">
-                    {/* Supporting Points */}
-                    <div className="bg-green-900/10 border border-green-500/20 rounded-lg p-3">
-                        <h4 className="text-xs font-bold text-green-400 uppercase mb-2 flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3" /> {t.dataSupport}
+                <div className="grid md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-green-400 flex items-center gap-2">
+                            <TrendingUp className="w-4 h-4" /> {t.dataSupport}
                         </h4>
-                        <ul className="space-y-1">
+                        <div className="space-y-3">
                             {result.dataSupport.map((pt, i) => (
-                                <li key={i} className="text-xs text-slate-400 flex items-start gap-1.5">
-                                    <span className="text-green-500 mt-0.5">•</span> {pt}
-                                </li>
+                                <div key={i} className="flex gap-3 items-start bg-slate-900/30 p-3 rounded-xl border border-green-500/10">
+                                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full mt-1.5 shrink-0"></div>
+                                    <span className="text-xs text-slate-400 leading-snug">{pt}</span>
+                                </div>
                             ))}
-                        </ul>
+                        </div>
                     </div>
-                    {/* Contradicting Points */}
-                    <div className="bg-red-900/10 border border-red-500/20 rounded-lg p-3">
-                        <h4 className="text-xs font-bold text-red-400 uppercase mb-2 flex items-center gap-1">
-                            <AlertOctagon className="w-3 h-3" /> {t.riskWarning}
+                    <div className="space-y-4">
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-red-400 flex items-center gap-2">
+                            <AlertOctagon className="w-4 h-4" /> {t.riskWarning}
                         </h4>
-                        <ul className="space-y-1">
-                             {result.dataContradiction.map((pt, i) => (
-                                <li key={i} className="text-xs text-slate-400 flex items-start gap-1.5">
-                                    <span className="text-red-500 mt-0.5">•</span> {pt}
-                                </li>
+                        <div className="space-y-3">
+                            {result.dataContradiction.map((pt, i) => (
+                                <div key={i} className="flex gap-3 items-start bg-slate-900/30 p-3 rounded-xl border border-red-500/10">
+                                    <div className="w-1.5 h-1.5 bg-red-500 rounded-full mt-1.5 shrink-0"></div>
+                                    <span className="text-xs text-slate-400 leading-snug">{pt}</span>
+                                </div>
                             ))}
-                        </ul>
+                        </div>
                     </div>
                 </div>
 
-                {/* Whale Context */}
-                <div className="bg-indigo-500/10 p-3 rounded-lg border border-indigo-500/20 mb-4">
-                    <div className="flex items-center gap-2 mb-1">
-                        <Fish className="w-3 h-3 text-indigo-400" />
-                        <span className="text-xs font-bold text-indigo-300 uppercase">{t.whaleView}</span>
+                <div className="grid md:grid-cols-2 gap-6 pt-6 border-t border-slate-700/50">
+                    <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-700/50">
+                        <div className="flex items-center gap-2 mb-2">
+                            <Fish className="w-3.5 h-3.5 text-indigo-400" />
+                            <span className="text-[10px] font-black text-slate-500 uppercase">{t.whaleView}</span>
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed">{result.whaleContext}</p>
                     </div>
-                    <p className="text-xs text-indigo-100/80 leading-snug">{result.whaleContext}</p>
-                </div>
-
-                <div className="pt-3 border-t border-slate-700/50">
-                    <span className="text-xs font-bold text-slate-500 uppercase mr-2">{t.finalAdvice}:</span>
-                    <span className="text-sm text-slate-200">{result.finalVerdict}</span>
+                    <div className="bg-indigo-600/10 p-4 rounded-2xl border border-indigo-500/20">
+                        <div className="flex items-center gap-2 mb-2">
+                            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                            <span className="text-[10px] font-black text-indigo-400 uppercase">{t.finalAdvice}</span>
+                        </div>
+                        <p className="text-xs text-indigo-100/90 font-bold leading-relaxed italic">"{result.finalVerdict}"</p>
+                    </div>
                 </div>
             </div>
         )}
