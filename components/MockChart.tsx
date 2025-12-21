@@ -1,3 +1,4 @@
+
 import React, { useMemo } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { MarketCandle, Language } from '../types';
@@ -20,7 +21,6 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
     
     return recent.map(item => {
       const d = new Date(item.time * 1000);
-      // Format X-axis time
       const timeStr = d.toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', { 
         timeZone: 'Asia/Shanghai', 
         hour12: false, 
@@ -28,7 +28,6 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
         minute: '2-digit' 
       });
 
-      // Format Tooltip Date
       const fullDate = d.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', { 
           timeZone: 'Asia/Shanghai',
           month: 'short', 
@@ -51,8 +50,12 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
   }
 
   const prices = chartData.map(d => d.price);
-  const minPrice = Math.min(...prices) * 0.999;
-  const maxPrice = Math.max(...prices) * 1.001;
+  const minPrice = Math.min(...prices);
+  const maxPrice = Math.max(...prices);
+  const range = maxPrice - minPrice;
+  
+  // Dynamic scaling padding
+  const yDomain = [minPrice - (range * 0.1), maxPrice + (range * 0.1)];
   
   const startPrice = prices[0];
   const endPrice = prices[prices.length - 1];
@@ -60,6 +63,14 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
   
   const strokeColor = isPositive ? '#22c55e' : '#ef4444'; 
   const gradientColor = isPositive ? '#22c55e' : '#ef4444';
+
+  // Tooltip price formatter with high precision support
+  const formatTooltipPrice = (value: number) => {
+    if (value < 0.0001) return value.toFixed(8);
+    if (value < 0.01) return value.toFixed(6);
+    if (value < 1) return value.toFixed(4);
+    return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
 
   return (
     <div className="h-64 w-full mt-4 select-none">
@@ -84,14 +95,14 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
             interval="preserveStartEnd"
           />
           <YAxis 
-            domain={[minPrice, maxPrice]} 
+            domain={yDomain} 
             hide={true} 
           />
           <Tooltip 
-            contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#f8fafc', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-            itemStyle={{ color: '#e2e8f0' }}
+            contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#f8fafc', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.5)' }}
+            itemStyle={{ color: '#e2e8f0', fontWeight: 'bold' }}
             cursor={{ stroke: '#64748b', strokeWidth: 1, strokeDasharray: '4 4' }}
-            formatter={(value: number) => [`$${value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`, t.price]}
+            formatter={(value: number) => [`$${formatTooltipPrice(value)}`, t.price]}
             labelFormatter={(label, payload) => {
                 if (payload && payload.length > 0) {
                     return payload[0].payload.fullDate;
@@ -103,7 +114,7 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
             type="monotone" 
             dataKey="price" 
             stroke={strokeColor} 
-            strokeWidth={2}
+            strokeWidth={3}
             fillOpacity={1} 
             fill="url(#colorPriceReal)"
             animationDuration={1500}

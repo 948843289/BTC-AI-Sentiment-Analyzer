@@ -1,132 +1,239 @@
 
-import { GoogleGenAI } from "@google/genai";
-import { AnalysisResult, GroundingSource, PersonalizedAnalysisResponse, Language } from "../types";
+import { GoogleGenAI, Type } from "@google/genai";
+import { AnalysisResult, GroundingSource, PersonalizedAnalysisResponse, Language, MarketOverview } from "../types";
 
-const apiKey = process.env.API_KEY || '';
-
-const ai = new GoogleGenAI({ apiKey });
-
-export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language = 'zh'): Promise<AnalysisResult> => {
-  if (!apiKey) {
-    throw new Error("API Key not found. Please set process.env.API_KEY");
+// Helper to get language name
+const getLangName = (l: Language) => {
+  switch(l) {
+      case 'zh': return 'Chinese (Simplified)';
+      case 'zh-TW': return 'Chinese (Traditional)';
+      case 'en': return 'English';
+      case 'ja': return 'Japanese';
+      case 'ko': return 'Korean';
+      case 'es': return 'Spanish';
+      case 'fr': return 'French';
+      case 'de': return 'German';
+      case 'ru': return 'Russian';
+      case 'tr': return 'Turkish';
+      case 'pt': return 'Portuguese';
+      case 'vi': return 'Vietnamese';
+      case 'id': return 'Indonesian';
+      default: return 'English';
   }
+};
 
-  const modelId = "gemini-3-pro-preview"; 
-  
-  const getLangName = (l: Language) => {
-    switch(l) {
-        case 'zh': return 'Chinese (Simplified)';
-        case 'zh-TW': return 'Chinese (Traditional)';
-        case 'en': return 'English';
-        case 'ja': return 'Japanese';
-        case 'ko': return 'Korean';
-        case 'es': return 'Spanish';
-        case 'fr': return 'French';
-        case 'de': return 'German';
-        case 'ru': return 'Russian';
-        case 'tr': return 'Turkish';
-        case 'pt': return 'Portuguese';
-        case 'vi': return 'Vietnamese';
-        case 'id': return 'Indonesian';
-        default: return 'English';
-    }
-  };
+/**
+ * 获取市场宏观基本面及潜力币种建议
+ */
+export const getMarketOverview = async (lang: Language = 'zh'): Promise<MarketOverview> => {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const langName = getLangName(lang);
-  
+
   const prompt = `
-    Role: Senior Quant Strategist & Risk Manager.
-    Personality: Analytical, data-driven, objective.
-    Objective: Analyze **${symbol}** using LATEST real-time market data.
-    Output Language: ${langName} (Ensure all text fields are translated accurately).
+    Role: Senior Global Macro Crypto Analyst.
+    Objective: Provide a real-time fundamental overview of the global crypto market.
+    Target Language: ${langName}.
 
-    **CRITICAL**: You MUST use 'googleSearch' to find the CURRENT price, 24h performance, and LATEST news for ${symbol} within the last 1-6 hours. Do not rely on training data.
+    **TASKS**:
+    1. **Google Search**: Find current dominant themes (ETF flows, US economic data impact on crypto, major regulatory news).
+    2. **Analysis**: 
+       - Identify 5 "Top Long" potential coins based on current momentum, news, or technical breakouts.
+       - Identify 5 "Top Short" potential coins based on overhead resistance, distribution, or negative news.
+    3. **Enforcement**: EVERY STRING field must be in ${langName}. 
 
-    **Analysis Framework**:
-    1. **Price Action**: Locate current support/resistance and trend.
-    2. **On-Chain Signal**: Search for recent whale movements (Whale Alert) and exchange flows.
-    3. **Sentiment Quant**: Calculate sentiment score (0-100) based on social trends and funding rates.
-    4. **Risk Radar**: Evaluate 5 dimensions (Volatility, Sentiment, On-Chain, Macro, Leverage).
-
-    **Output Requirement**:
-    Strict JSON format only. Fields:
+    **OUTPUT JSON SCHEMA**:
     {
-      "currentPrice": "e.g. $95,234.20",
-      "priceChange24h": "e.g. +3.42%",
-      "marketSentimentScore": 72,
-      "marketSentimentLabel": "Greed", 
-      "volatilityScore": 45,
-      "buyingPressureScore": 65,
-      "macroSentimentScore": 58,
-      "predictedTrend": "Bullish",
-      "predictedTrendLabel": "String in ${langName}", 
-      "keyIndicators": {
-        "fundingRate": "string", 
-        "openInterest": "string",
-        "etfFlow": "string", 
-        "fearGreedTrend": "Rising" | "Falling" | "Stable"
-      },
-      "riskAssessment": {
-        "volatilityRisk": 40,
-        "sentimentRisk": 65, 
-        "onChainRisk": 25,
-        "macroRisk": 50,
-        "leverageRisk": 70,
-        "overallScore": 50,
-        "riskLevel": "Moderate" 
-      },
-      "marketNarrative": "One sentence summary of current story in ${langName}",
-      "tradingSetup": {
-        "signalType": "Long",
-        "timeframe": "Intraday", 
-        "entryZone": "string",
-        "targets": ["string"],
-        "stopLoss": "string",
-        "invalidation": "string",
-        "confidenceScore": 85,
-        "riskRewardRatio": "1:2.5",
-        "confluenceFactors": ["string"],
-        "supportPrice": "string",
-        "resistancePrice": "string"
-      },
-      "onChainAnalysis": {
-        "whaleBehavior": "Accumulation", 
-        "exchangeFlow": "Outflow", 
-        "summary": "string in ${langName}"
-      },
-      "onChainEvents": [
-        {"time": "string", "event": "string", "impact": "Bullish", "interpretation": "string", "url": "string"}
-      ],
-      "analysisSummary": "Detailed summary in ${langName}",
-      "bullishFactors": ["string"],
-      "bearishFactors": ["string"],
-      "newsHighlights": [
-        {"title": "string", "source": "string", "url": "string"}
-      ]
+      "narrative": "One sentence key theme in ${langName}",
+      "summary": "Multi-paragraph fundamental summary in ${langName}",
+      "topLongs": [{"symbol": "BTC", "reason": "reason in ${langName}", "confidence": 0-100}],
+      "topShorts": [{"symbol": "XRP", "reason": "reason in ${langName}", "confidence": 0-100}]
     }
   `;
 
   try {
     const response = await ai.models.generateContent({
-      model: modelId,
+      model: "gemini-3-pro-preview",
       contents: prompt,
       config: {
         tools: [{ googleSearch: {} }],
-        temperature: 0.1, 
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            narrative: { type: Type.STRING },
+            summary: { type: Type.STRING },
+            topLongs: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  symbol: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                  confidence: { type: Type.NUMBER }
+                },
+                required: ["symbol", "reason", "confidence"]
+              }
+            },
+            topShorts: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  symbol: { type: Type.STRING },
+                  reason: { type: Type.STRING },
+                  confidence: { type: Type.NUMBER }
+                },
+                required: ["symbol", "reason", "confidence"]
+              }
+            }
+          },
+          required: ["narrative", "summary", "topLongs", "topShorts"]
+        }
+      }
+    });
+
+    const parsedData = JSON.parse(response.text);
+    return {
+      ...parsedData,
+      lastUpdate: new Date().toLocaleTimeString()
+    };
+  } catch (error) {
+    console.error("Market Overview Error:", error);
+    throw error;
+  }
+};
+
+/**
+ * 针对特定币种进行深度分析
+ */
+export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language = 'zh'): Promise<AnalysisResult> => {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const langName = getLangName(lang);
+  
+  const prompt = `
+    Role: Senior Quant Strategist & Crypto Data Scientist.
+    Task: Provide a REAL-TIME institutional analysis for **${symbol}**.
+    Target Language: ${langName}.
+
+    **CRITICAL INSTRUCTIONS**:
+    1. **LANGUAGE ENFORCEMENT**: Every single string field in the JSON response MUST be written in ${langName}.
+    2. **Real-time Data**: You MUST use 'googleSearch' tool to find the ABSOLUTE LATEST price and news.
+    3. **High Precision**: If the asset price is small (e.g. PEPE), output high precision like "$0.00000123".
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-3-pro-preview",
+      contents: prompt,
+      config: {
+        tools: [{ googleSearch: {} }],
+        temperature: 0.1,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            currentPrice: { type: Type.STRING },
+            priceChange24h: { type: Type.STRING },
+            marketSentimentScore: { type: Type.NUMBER },
+            marketSentimentLabel: { type: Type.STRING },
+            volatilityScore: { type: Type.NUMBER },
+            buyingPressureScore: { type: Type.NUMBER },
+            macroSentimentScore: { type: Type.NUMBER },
+            predictedTrend: { type: Type.STRING },
+            predictedTrendLabel: { type: Type.STRING },
+            keyIndicators: {
+              type: Type.OBJECT,
+              properties: {
+                fundingRate: { type: Type.STRING },
+                openInterest: { type: Type.STRING },
+                etfFlow: { type: Type.STRING },
+                fearGreedTrend: { type: Type.STRING }
+              },
+              required: ["fundingRate", "openInterest", "etfFlow", "fearGreedTrend"]
+            },
+            riskAssessment: {
+              type: Type.OBJECT,
+              properties: {
+                volatilityRisk: { type: Type.NUMBER },
+                sentimentRisk: { type: Type.NUMBER },
+                onChainRisk: { type: Type.NUMBER },
+                macroRisk: { type: Type.NUMBER },
+                leverageRisk: { type: Type.NUMBER },
+                overallScore: { type: Type.NUMBER },
+                riskLevel: { type: Type.STRING }
+              },
+              required: ["volatilityRisk", "sentimentRisk", "onChainRisk", "macroRisk", "leverageRisk", "overallScore", "riskLevel"]
+            },
+            marketNarrative: { type: Type.STRING },
+            tradingSetup: {
+              type: Type.OBJECT,
+              properties: {
+                signalType: { type: Type.STRING },
+                timeframe: { type: Type.STRING },
+                entryZone: { type: Type.STRING },
+                targets: { type: Type.ARRAY, items: { type: Type.STRING } },
+                stopLoss: { type: Type.STRING },
+                invalidation: { type: Type.STRING },
+                confidenceScore: { type: Type.NUMBER },
+                riskRewardRatio: { type: Type.STRING },
+                confluenceFactors: { type: Type.ARRAY, items: { type: Type.STRING } },
+                supportPrice: { type: Type.STRING },
+                resistancePrice: { type: Type.STRING }
+              },
+              required: ["signalType", "timeframe", "entryZone", "targets", "stopLoss", "invalidation", "confidenceScore", "riskRewardRatio", "confluenceFactors", "supportPrice", "resistancePrice"]
+            },
+            onChainAnalysis: {
+              type: Type.OBJECT,
+              properties: {
+                whaleBehavior: { type: Type.STRING },
+                exchangeFlow: { type: Type.STRING },
+                summary: { type: Type.STRING }
+              },
+              required: ["whaleBehavior", "exchangeFlow", "summary"]
+            },
+            onChainEvents: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  time: { type: Type.STRING },
+                  event: { type: Type.STRING },
+                  impact: { type: Type.STRING },
+                  interpretation: { type: Type.STRING },
+                  url: { type: Type.STRING }
+                },
+                required: ["time", "event", "impact", "interpretation"]
+              }
+            },
+            analysisSummary: { type: Type.STRING },
+            bullishFactors: { type: Type.ARRAY, items: { type: Type.STRING } },
+            bearishFactors: { type: Type.ARRAY, items: { type: Type.STRING } },
+            newsHighlights: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  source: { type: Type.STRING },
+                  url: { type: Type.STRING }
+                },
+                required: ["title", "source"]
+              }
+            }
+          },
+          required: [
+            "currentPrice", "priceChange24h", "marketSentimentScore", "marketSentimentLabel",
+            "volatilityScore", "buyingPressureScore", "macroSentimentScore", "predictedTrend",
+            "predictedTrendLabel", "keyIndicators", "riskAssessment", "marketNarrative",
+            "tradingSetup", "onChainAnalysis", "onChainEvents", "analysisSummary",
+            "bullishFactors", "bearishFactors", "newsHighlights"
+          ]
+        }
       },
     });
 
-    const text = response.text || "{}";
-    const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/```\s*([\s\S]*?)\s*```/);
-    const jsonString = jsonMatch ? jsonMatch[1] : text;
-
-    let parsedData: any;
-    try {
-      parsedData = JSON.parse(jsonString);
-    } catch (e) {
-      console.error("JSON Parse Error:", text);
-      throw new Error("AI output was not valid JSON");
-    }
-
+    const parsedData = JSON.parse(response.text);
     const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
     const groundingSources: GroundingSource[] = groundingChunks
       .map((chunk: any) => chunk.web ? { title: chunk.web.title, uri: chunk.web.uri } : null)
@@ -135,14 +242,7 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
     return {
       ...parsedData,
       groundingSources,
-      timestamp: new Date().toLocaleString(lang.startsWith('zh') ? 'zh-CN' : 'en-US', { 
-        timeZone: 'Asia/Shanghai', 
-        hour12: false, 
-        month: 'numeric', 
-        day: 'numeric', 
-        hour: '2-digit', 
-        minute: '2-digit'
-      }), 
+      timestamp: new Date().toLocaleString()
     };
 
   } catch (error) {
@@ -152,44 +252,46 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
 };
 
 export const analyzeUserStrategy = async (userQuery: string, currentContext: AnalysisResult, lang: Language = 'zh'): Promise<PersonalizedAnalysisResponse> => {
-    if (!apiKey) throw new Error("API Key missing");
-    const modelId = "gemini-3-pro-preview";
-    
-    const getLangName = (l: Language) => {
-        switch(l) {
-            case 'zh': return 'Chinese (Simplified)';
-            case 'zh-TW': return 'Chinese (Traditional)';
-            case 'en': return 'English';
-            default: return 'English';
-        }
-    };
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     const langName = getLangName(lang);
 
     const prompt = `
       Market Context: ${JSON.stringify(currentContext)}
       User Strategy to Stress Test: "${userQuery}"
-      Role: Risk Auditor. Evaluate if the user's strategy makes sense given current metrics.
-      Output Language: ${langName}.
-      Output JSON format:
-      {
-        "userViewpoint": "string",
-        "riskAssessment": { "level": "string", "score": 0-100, "explanation": "string" },
-        "dataSupport": ["string"],
-        "dataContradiction": ["string"],
-        "whaleContext": "string",
-        "finalVerdict": "string"
-      }
+      Analyze if the user's view is valid against real-time data.
+      IMPORTANT: All generated text MUST be in ${langName}.
     `;
 
     try {
       const response = await ai.models.generateContent({
-        model: modelId,
+        model: "gemini-3-pro-preview",
         contents: prompt,
-        config: { temperature: 0.2 }
+        config: { 
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              userViewpoint: { type: Type.STRING },
+              riskAssessment: {
+                type: Type.OBJECT,
+                properties: {
+                  level: { type: Type.STRING },
+                  score: { type: Type.NUMBER },
+                  explanation: { type: Type.STRING }
+                },
+                required: ["level", "score", "explanation"]
+              },
+              dataSupport: { type: Type.ARRAY, items: { type: Type.STRING } },
+              dataContradiction: { type: Type.ARRAY, items: { type: Type.STRING } },
+              whaleContext: { type: Type.STRING },
+              finalVerdict: { type: Type.STRING }
+            },
+            required: ["userViewpoint", "riskAssessment", "dataSupport", "dataContradiction", "whaleContext", "finalVerdict"]
+          }
+        }
       });
-      const text = response.text || "{}";
-      const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/```\s*([\s\S]*?)\s*```/);
-      return JSON.parse(jsonMatch ? jsonMatch[1] : text) as PersonalizedAnalysisResponse;
+      return JSON.parse(response.text) as PersonalizedAnalysisResponse;
     } catch (e) {
       console.error(e);
       throw e;

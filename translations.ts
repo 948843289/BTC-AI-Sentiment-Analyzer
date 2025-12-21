@@ -134,9 +134,17 @@ const en = {
     scalp: 'Scalp',
     intraday: 'Intraday',
     swing: 'Swing',
+    marketOverview: 'Market Fundamentals',
+    marketNarrativeShort: 'Macro Narrative',
+    topLongs: 'Potential Upside (Long)',
+    topShorts: 'Potential Downside (Short)',
+    aiReason: 'AI Reason',
+    backToHome: 'Back to Home',
+    loadingOverview: 'Scanning Global Markets...',
 };
 
 const zh = {
+    ...en,
     appTitle: '市场 AI 深度分析师',
     heroSubtitle: '基于 Gemini 3.0 与 Google 实时搜索的机构级加密市场分析系统。',
     enterSymbol: '输入币种代码',
@@ -269,21 +277,19 @@ const zh = {
     scalp: '超短线 (Scalp)',
     intraday: '日内 (Intraday)',
     swing: '波段 (Swing)',
-};
-
-const zhTW = {
-    ...zh,
-    appTitle: '市場 AI 深度分析師',
-    heroSubtitle: '基於 Gemini 3.0 與 Google 實時搜索的機構級加密市場分析系統。',
-    enterSymbol: '輸入幣種代碼',
-    selectLang: '選擇分析語言',
-    startAnalysis: '開始 AI 深度分析',
+    marketOverview: '加密市场基本面全景',
+    marketNarrativeShort: '宏观核心叙事',
+    topLongs: '看多潜力榜 (Upside Potentials)',
+    topShorts: '看空风险榜 (Downside Risks)',
+    aiReason: 'AI 量化理由',
+    backToHome: '返回首页',
+    loadingOverview: '正在深度扫描全球加密市场...',
 };
 
 export const translations = {
   en: en,
   zh: zh,
-  'zh-TW': zhTW,
+  'zh-TW': { ...zh, appTitle: '市場 AI 深度分析師', enterSymbol: '輸入幣種代碼' },
   ja: { ...en, appTitle: 'AI市場分析アナリスト' }, 
   ko: { ...en, appTitle: '시장 AI 분석가' },
   es: { ...en, appTitle: 'Analista de Mercado AI' },
