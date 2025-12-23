@@ -9,9 +9,52 @@ const getLangName = (l: Language) => {
       case 'en': return 'English';
       case 'ja': return 'Japanese';
       case 'ko': return 'Korean';
+      case 'es': return 'Spanish';
+      case 'fr': return 'French';
+      case 'de': return 'German';
+      case 'ru': return 'Russian';
+      case 'tr': return 'Turkish';
+      case 'pt': return 'Portuguese';
+      case 'vi': return 'Vietnamese';
+      case 'id': return 'Indonesian';
+      case 'hi': return 'Hindi';
+      case 'th': return 'Thai';
+      case 'uk': return 'Ukrainian';
+      case 'ar': return 'Arabic';
+      case 'fil': return 'Filipino';
+      case 'it': return 'Italian';
+      case 'nl': return 'Dutch';
       default: return 'English';
   }
 };
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Enhanced AI call wrapper with retry logic for RPC/Network errors.
+ */
+async function callAiWithRetry(ai: any, params: any, retries = 2): Promise<any> {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (error: any) {
+      const isRpcError = error?.message?.includes('Rpc failed') || error?.message?.includes('xhr error') || error?.status === 'UNKNOWN';
+      
+      if (i < retries) {
+        console.warn(`AI Call failed (Attempt ${i + 1}), retrying...`, error.message);
+        
+        if (isRpcError && i === retries - 1 && params.config?.tools) {
+           console.warn("Retrying AI call without googleSearch tool due to persistent RPC errors.");
+           delete params.config.tools;
+        }
+        
+        await sleep(1500 * (i + 1));
+        continue;
+      }
+      throw error;
+    }
+  }
+}
 
 export const getMarketOverview = async (lang: Language = 'zh'): Promise<MarketOverview> => {
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
@@ -26,12 +69,14 @@ export const getMarketOverview = async (lang: Language = 'zh'): Promise<MarketOv
     2. Provide a 3-paragraph market summary.
     3. List top 5 long and short candidates.
     
-    IMPORTANT: Every single text property in the JSON output MUST be in ${langName}. 
-    STRICTLY FORBIDDEN: Do not use terms like "Bullish", "Bearish", "Neutral". Use ${langName} equivalents like "看涨", "看跌", "中性".
+    STRICT LOCALIZATION RULE:
+    - Every text field in the JSON MUST be in ${langName}.
+    - DO NOT use English terms like "Bullish", "Bearish", "Fear", "Greed", "High Risk".
+    - Example for Chinese: Use "看涨", "看跌", "极度贪婪", "高风险" instead.
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await callAiWithRetry(ai, {
       model: "gemini-3-pro-preview",
       contents: prompt,
       config: {
@@ -87,19 +132,18 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
   const prompt = `
     You are an Institutional Senior Quant Strategist. Analyze **${symbol}** in ${langName}.
     
-    REQUIREMENTS:
+    STRICT REQUIREMENTS:
     1. Use 'googleSearch' for REAL-TIME data.
-    2. LANGUAGE: All output text (summary, labels, reason, attribution) MUST be in ${langName}. 
-       NO ENGLISH ALLOWED for sentiments (e.g., use "极度贪婪" instead of "Extreme Greed", "中性偏空" instead of "Neutral-Bearish").
-    3. CITATIONS: In 'marketNarrative' and 'analysisSummary', insert [i] (specifically the character 'i' inside square brackets) to cite sources from the 'evidenceChain'.
-    4. DECOMPOSITION: Break confidence (0-100) into tech, macro, onChain, sentiment.
-    5. ATTRIBUTION: Explain the 2 highest risk factors in 'riskAttribution'.
-    6. DIVERGENCE: Provide 'communityBuzzScore' (retail social intensity) and 'whaleAccumScore' (whale buying intensity).
-    7. PRECISION: For small tokens, provide support/resistance with high decimal precision.
+    2. LANGUAGE CONSISTENCY: All output text and labels MUST be strictly in ${langName}. 
+    3. SPECIFIC LABELS:
+       - 'predictedTrendLabel' must be a localized descriptive phrase (e.g. "强力看涨" not "Bullish").
+       - 'marketSentimentLabel' must be localized (e.g. "中性偏恐慌" not "Fear").
+       - 'riskLevel' must be localized (e.g. "极端风险" not "Extreme").
+    4. CITATIONS: In 'marketNarrative' and 'analysisSummary', insert [i] to cite sources.
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await callAiWithRetry(ai, {
       model: "gemini-3-pro-preview",
       contents: prompt,
       config: {
@@ -112,12 +156,12 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
             currentPrice: { type: Type.STRING },
             priceChange24h: { type: Type.STRING },
             marketSentimentScore: { type: Type.NUMBER },
-            marketSentimentLabel: { type: Type.STRING },
+            marketSentimentLabel: { type: Type.STRING, description: `Sentiment label in ${langName}` },
             volatilityScore: { type: Type.NUMBER },
             buyingPressureScore: { type: Type.NUMBER },
             macroSentimentScore: { type: Type.NUMBER },
-            predictedTrend: { type: Type.STRING },
-            predictedTrendLabel: { type: Type.STRING },
+            predictedTrend: { type: Type.STRING, description: "Enum: Bullish, Bearish, or Neutral" },
+            predictedTrendLabel: { type: Type.STRING, description: `Trend description in ${langName}` },
             keyIndicators: {
               type: Type.OBJECT,
               properties: {
@@ -136,7 +180,7 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
                 macroRisk: { type: Type.NUMBER },
                 leverageRisk: { type: Type.NUMBER },
                 overallScore: { type: Type.NUMBER },
-                riskLevel: { type: Type.STRING },
+                riskLevel: { type: Type.STRING, description: `Risk level in ${langName}` },
                 riskAttribution: { type: Type.STRING }
               }
             },
@@ -176,14 +220,15 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
                 whaleAccumScore: { type: Type.NUMBER }
               }
             },
-            evidenceChain: {
+            onChainEvents: {
               type: Type.ARRAY,
               items: {
                 type: Type.OBJECT,
                 properties: {
-                  point: { type: Type.STRING },
-                  source: { type: Type.STRING },
-                  url: { type: Type.STRING }
+                  time: { type: Type.STRING },
+                  event: { type: Type.STRING },
+                  impact: { type: Type.STRING },
+                  interpretation: { type: Type.STRING }
                 }
               }
             },
@@ -207,9 +252,17 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
 export const analyzeUserStrategy = async (userQuery: string, currentContext: AnalysisResult, lang: Language = 'zh'): Promise<PersonalizedAnalysisResponse> => {
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     const langName = getLangName(lang);
-    const prompt = `Market Context: ${JSON.stringify(currentContext)}. User View: "${userQuery}". Respond in ${langName} strictly. Output JSON. All text fields in ${langName}. NO ENGLISH.`;
+    const prompt = `
+      Context: ${JSON.stringify(currentContext)}. 
+      User Query: "${userQuery}". 
+      Respond in ${langName} strictly.
+      
+      STRICT LOCALIZATION:
+      - 'riskAssessment.level' must be localized (e.g. "高风险" instead of "High Risk").
+      - All explanations must be in ${langName}.
+    `;
     try {
-      const response = await ai.models.generateContent({
+      const response = await callAiWithRetry(ai, {
         model: "gemini-3-pro-preview",
         contents: prompt,
         config: { 

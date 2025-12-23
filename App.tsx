@@ -179,11 +179,26 @@ const App: React.FC = () => {
                                         onChange={(e) => setLang(e.target.value as Language)}
                                         className="w-full appearance-none bg-slate-900/80 border border-slate-700 text-slate-200 rounded-2xl p-4 pl-12 cursor-pointer font-semibold"
                                     >
-                                        <option value="zh">简体中文</option>
-                                        <option value="zh-TW">繁體中文</option>
+                                        <option value="zh">简体中文 (CN)</option>
+                                        <option value="zh-TW">繁體中文 (TW)</option>
                                         <option value="en">English (US)</option>
-                                        <option value="ja">日本語</option>
-                                        <option value="ko">한국어</option>
+                                        <option value="ja">日本語 (JP)</option>
+                                        <option value="ko">한국어 (KR)</option>
+                                        <option value="hi">हिन्दी (IN)</option>
+                                        <option value="th">ไทย (TH)</option>
+                                        <option value="vi">Tiếng Việt (VN)</option>
+                                        <option value="id">Bahasa Indonesia (ID)</option>
+                                        <option value="ar">العربية (AR)</option>
+                                        <option value="ru">Русский (RU)</option>
+                                        <option value="es">Español (ES)</option>
+                                        <option value="pt">Português (BR)</option>
+                                        <option value="tr">Türkçe (TR)</option>
+                                        <option value="fr">Français (FR)</option>
+                                        <option value="de">Deutsch (DE)</option>
+                                        <option value="it">Italiano (IT)</option>
+                                        <option value="nl">Nederlands (NL)</option>
+                                        <option value="uk">Українська (UA)</option>
+                                        <option value="fil">Filipino (PH)</option>
                                     </select>
                                     <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 w-5 h-5" />
                                 </div>

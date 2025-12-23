@@ -1,5 +1,5 @@
 
-export type Language = 'en' | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'ru' | 'tr' | 'pt' | 'vi' | 'id';
+export type Language = 'en' | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'es' | 'fr' | 'de' | 'ru' | 'tr' | 'pt' | 'vi' | 'id' | 'hi' | 'th' | 'uk' | 'ar' | 'fil' | 'it' | 'nl';
 
 export interface NewsItem {
   title: string;

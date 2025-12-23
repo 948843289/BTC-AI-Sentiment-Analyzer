@@ -336,4 +336,11 @@ export const translations = {
   pt: { ...en, appTitle: 'Analista de Mercado IA' },
   vi: { ...en, appTitle: 'Nhà phân tích thị trường AI' },
   id: { ...en, appTitle: 'Analis Pasar AI' },
+  hi: { ...en, appTitle: 'मार्केट AI विश्लेषक' },
+  th: { ...en, appTitle: 'นักวิเคราะห์ตลาด AI' },
+  uk: { ...en, appTitle: 'Ринковий ІІ Аналітик' },
+  ar: { ...en, appTitle: 'محلل سوق الذكاء الاصطناعي' },
+  fil: { ...en, appTitle: 'AI Market Analyst' },
+  it: { ...en, appTitle: 'Analista di Mercato AI' },
+  nl: { ...en, appTitle: 'Markt AI Analist' },
 };
