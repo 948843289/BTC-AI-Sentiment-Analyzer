@@ -40,6 +40,13 @@ export const TradingSignalCard: React.FC<TradingSignalCardProps> = ({ setup, lan
   const estLoss = capNum * lossPercent;
   const estProfit = capNum * profitPercent;
 
+  // 高精度金额显示
+  const formatCalcValue = (val: number) => {
+    if (val === 0) return '0.00';
+    if (val < 0.01) return val.toFixed(6);
+    return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
   const conf = setup.confidenceDecomposition || { tech: 75, macro: 60, onChain: 50, sentiment: 65 };
 
   return (
@@ -131,11 +138,11 @@ export const TradingSignalCard: React.FC<TradingSignalCardProps> = ({ setup, lan
                 <div className="flex flex-col justify-center gap-1.5">
                     <div className="flex justify-between text-[10px]">
                         <span className="text-slate-500 font-bold">{t.potentialLoss}</span>
-                        <span className="text-rose-400 font-mono font-black">-${estLoss.toFixed(2)}</span>
+                        <span className="text-rose-400 font-mono font-black">-${formatCalcValue(estLoss)}</span>
                     </div>
                     <div className="flex justify-between text-[10px]">
                         <span className="text-slate-500 font-bold">{t.potentialProfit}</span>
-                        <span className="text-emerald-400 font-mono font-black">+${estProfit.toFixed(2)}</span>
+                        <span className="text-emerald-400 font-mono font-black">+${formatCalcValue(estProfit)}</span>
                     </div>
                 </div>
             </div>

@@ -90,11 +90,12 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
     REQUIREMENTS:
     1. Use 'googleSearch' for REAL-TIME data.
     2. LANGUAGE: All output text (summary, labels, reason, attribution) MUST be in ${langName}. 
-       NO ENGLISH ALLOWED for sentiments (e.g., use "极度贪婪" instead of "Extreme Greed", "中性偏多" instead of "Neutral-Bullish").
+       NO ENGLISH ALLOWED for sentiments (e.g., use "极度贪婪" instead of "Extreme Greed", "中性偏空" instead of "Neutral-Bearish").
     3. CITATIONS: In 'marketNarrative' and 'analysisSummary', insert [i] (specifically the character 'i' inside square brackets) to cite sources from the 'evidenceChain'.
     4. DECOMPOSITION: Break confidence (0-100) into tech, macro, onChain, sentiment.
     5. ATTRIBUTION: Explain the 2 highest risk factors in 'riskAttribution'.
     6. DIVERGENCE: Provide 'communityBuzzScore' (retail social intensity) and 'whaleAccumScore' (whale buying intensity).
+    7. PRECISION: For small tokens, provide support/resistance with high decimal precision.
   `;
 
   try {
@@ -206,7 +207,7 @@ export const analyzeCryptoMarket = async (symbol: string = 'BTC', lang: Language
 export const analyzeUserStrategy = async (userQuery: string, currentContext: AnalysisResult, lang: Language = 'zh'): Promise<PersonalizedAnalysisResponse> => {
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     const langName = getLangName(lang);
-    const prompt = `Market Context: ${JSON.stringify(currentContext)}. User View: "${userQuery}". Respond in ${langName} strictly. Output JSON. All text fields in ${langName}.`;
+    const prompt = `Market Context: ${JSON.stringify(currentContext)}. User View: "${userQuery}". Respond in ${langName} strictly. Output JSON. All text fields in ${langName}. NO ENGLISH.`;
     try {
       const response = await ai.models.generateContent({
         model: "gemini-3-pro-preview",

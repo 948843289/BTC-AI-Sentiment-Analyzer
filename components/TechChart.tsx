@@ -45,6 +45,7 @@ interface TechChartProps {
 // --- MATH & ALGO HELPERS ---
 
 const calculateEMA = (data: MarketCandle[], period: number) => {
+    if (data.length === 0) return [];
     const k = 2 / (period + 1);
     let ema = data[0].close;
     return data.map(d => {
@@ -76,13 +77,11 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   
-  // Indicator Series Refs
   const ema50Ref = useRef<ISeriesApi<"Line"> | null>(null);
   const ema200Ref = useRef<ISeriesApi<"Line"> | null>(null);
   const bbUpperRef = useRef<ISeriesApi<"Line"> | null>(null);
   const bbLowerRef = useRef<ISeriesApi<"Line"> | null>(null);
   
-  // State
   const [showEMA, setShowEMA] = useState(true);
   const [showBB, setShowBB] = useState(false);
   const [drawMode, setDrawMode] = useState<'cursor' | 'line' | 'ray'>('cursor');
@@ -91,7 +90,16 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
   const [, setChartVersion] = useState(0); 
   const forceUpdate = useCallback(() => setChartVersion(v => v + 1), []);
 
-  // --- CHART INITIALIZATION ---
+  // 动态图例精度
+  const formatValue = (val: number) => {
+      if (val === 0) return '0.00';
+      if (val < 0.000001) return val.toFixed(10);
+      if (val < 0.0001) return val.toFixed(8);
+      if (val < 0.01) return val.toFixed(6);
+      if (val < 1) return val.toFixed(4);
+      return val.toFixed(2);
+  };
+
   useEffect(() => {
     if (!chartContainerRef.current || data.length === 0) return;
     
@@ -100,6 +108,15 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
         chartRef.current = null;
     }
 
+    // 检测价格数量级以确定 Y 轴精度
+    const samplePrice = data[data.length - 1].close;
+    let precision = 2;
+    let minMove = 0.01;
+    
+    if (samplePrice < 0.00001) { precision = 10; minMove = 0.0000000001; }
+    else if (samplePrice < 0.001) { precision = 8; minMove = 0.00000001; }
+    else if (samplePrice < 1) { precision = 6; minMove = 0.000001; }
+
     const chart = createChart(chartContainerRef.current, {
       layout: { background: { type: ColorType.Solid, color: '#1e293b' }, textColor: '#94a3b8' },
       grid: { vertLines: { color: '#334155', visible: false }, horzLines: { color: '#334155', visible: false } },
@@ -107,19 +124,25 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
       height: 500,
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 15 },
       crosshair: { mode: 1 },
-      // Ensure interaction is enabled
       handleScroll: { mouseWheel: true, pressedMouseMove: true, vertTouchDrag: true, horzTouchDrag: true },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
     chartRef.current = chart;
 
-    // 1. Candle Series
     const candleSeries = chart.addSeries(CandlestickSeries, { 
-      upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444' 
+      upColor: '#22c55e', 
+      downColor: '#ef4444', 
+      borderVisible: false, 
+      wickUpColor: '#22c55e', 
+      wickDownColor: '#ef4444',
+      priceFormat: {
+        type: 'price',
+        precision: precision,
+        minMove: minMove,
+      }
     });
     candleSeriesRef.current = candleSeries;
     
-    // 2. Volume Series
     const volumeSeries = chart.addSeries(HistogramSeries, {
         color: '#26a69a',
         priceFormat: { type: 'volume' },
@@ -127,11 +150,13 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
 
-    // 3. Indicator Series
-    const ema50 = chart.addSeries(LineSeries, { color: '#3b82f6', lineWidth: 2, crosshairMarkerVisible: false }); // Blue
-    const ema200 = chart.addSeries(LineSeries, { color: '#f97316', lineWidth: 2, crosshairMarkerVisible: false }); // Orange
-    const bbUpper = chart.addSeries(LineSeries, { color: '#22c55e', lineWidth: 1, lineStyle: LineStyle.Dotted, crosshairMarkerVisible: false });
-    const bbLower = chart.addSeries(LineSeries, { color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dotted, crosshairMarkerVisible: false });
+    const emaOption = { lineWidth: 2, crosshairMarkerVisible: false, priceFormat: { type: 'price' as const, precision, minMove } };
+    const bbOption = { lineWidth: 1, lineStyle: LineStyle.Dotted, crosshairMarkerVisible: false, priceFormat: { type: 'price' as const, precision, minMove } };
+
+    const ema50 = chart.addSeries(LineSeries, { ...emaOption, color: '#3b82f6' }); 
+    const ema200 = chart.addSeries(LineSeries, { ...emaOption, color: '#f97316' }); 
+    const bbUpper = chart.addSeries(LineSeries, { ...bbOption, color: '#22c55e' });
+    const bbLower = chart.addSeries(LineSeries, { ...bbOption, color: '#ef4444' });
     
     ema50Ref.current = ema50;
     ema200Ref.current = ema200;
@@ -147,7 +172,6 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
             color: d.close >= d.open ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)'
         })));
 
-        // Calc Indicators
         const ema50Data = calculateEMA(data, 50);
         const ema200Data = calculateEMA(data, 200);
         const bbData = calculateBollingerBands(data);
@@ -160,7 +184,6 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
         chart.timeScale().fitContent();
     } catch (e) { console.warn(e); }
 
-    // Resize Handler
     const resizeObserver = new ResizeObserver(entries => {
         if (!chartRef.current || entries.length === 0) return;
         const newRect = entries[0].contentRect;
@@ -177,7 +200,6 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
     };
   }, [data, forceUpdate]);
 
-  // --- TOGGLE VISIBILITY ---
   useEffect(() => {
      if (ema50Ref.current && ema200Ref.current) {
          ema50Ref.current.applyOptions({ visible: showEMA });
@@ -189,17 +211,13 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
      }
   }, [showEMA, showBB]);
 
-
-  // --- DRAWING HANDLERS ---
   const getChartCoords = (e: React.MouseEvent) => {
       if (!chartRef.current || !candleSeriesRef.current || !chartContainerRef.current) return null;
       const rect = chartContainerRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      
       const time = chartRef.current.timeScale().coordinateToTime(x);
       const price = candleSeriesRef.current.coordinateToPrice(y);
-      
       return (time && price) ? { time: time as number, price } : null;
   };
 
@@ -207,28 +225,19 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
       if (drawMode === 'cursor') return;
       const coords = getChartCoords(e);
       if (!coords) return;
-
       if (!currentDrawing) {
-          setCurrentDrawing({
-              id: Date.now().toString(),
-              type: drawMode,
-              p1: coords,
-              p2: coords // Initial P2 same as P1
-          });
+          setCurrentDrawing({ id: Date.now().toString(), type: drawMode, p1: coords, p2: coords });
       } else {
-          // Finish drawing
           setDrawings(prev => [...prev, { ...currentDrawing, p2: coords } as Drawing]);
           setCurrentDrawing(null);
-          setDrawMode('cursor'); // Reset after draw
+          setDrawMode('cursor'); 
       }
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
       if (!currentDrawing) return;
       const coords = getChartCoords(e);
-      if (coords) {
-          setCurrentDrawing(prev => prev ? ({ ...prev, p2: coords }) : null);
-      }
+      if (coords) setCurrentDrawing(prev => prev ? ({ ...prev, p2: coords }) : null);
   };
 
   const getPixelCoords = (time: number, price: number) => {
@@ -240,13 +249,9 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
       } catch (e) { return null; }
   };
 
-  // --- RENDER ---
   return (
     <div className="bg-slate-800 p-1 rounded-xl border border-slate-700 shadow-lg flex flex-col mt-8">
-      {/* TOOLBAR */}
       <div className="flex flex-col md:flex-row items-center justify-between p-3 border-b border-slate-700 bg-slate-800/50 rounded-t-xl gap-4 md:gap-0">
-        
-        {/* Left: Quant Layers */}
         <div className="flex items-center gap-4">
              <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
                 <BarChart className="w-4 h-4 text-indigo-400" /> {t.quantLayers}
@@ -260,89 +265,68 @@ export const TechChart: React.FC<TechChartProps> = ({ data, lang }) => {
                  </button>
              </div>
         </div>
-
-        {/* Right: Drawing Tools */}
         <div className="flex items-center gap-4">
              <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
                 <PenTool className="w-4 h-4 text-orange-400" /> {t.drawTools}
              </div>
              <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700">
-                 <button onClick={() => setDrawMode('cursor')} className={`p-1.5 rounded ${drawMode === 'cursor' ? 'bg-slate-700 text-white shadow' : 'text-slate-400 hover:text-white'}`} title="Cursor">
+                 <button onClick={() => setDrawMode('cursor')} className={`p-1.5 rounded ${drawMode === 'cursor' ? 'bg-slate-700 text-white shadow' : 'text-slate-400 hover:text-white'}`}>
                     <MousePointer2 className="w-4 h-4" />
                  </button>
                  <div className="w-px bg-slate-700 mx-1"></div>
-                 <button onClick={() => setDrawMode('line')} className={`p-1.5 rounded ${drawMode === 'line' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'}`} title={t.drawLine}>
+                 <button onClick={() => setDrawMode('line')} className={`p-1.5 rounded ${drawMode === 'line' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}>
                     <TrendingUp className="w-4 h-4" />
                  </button>
-                 <button onClick={() => setDrawMode('ray')} className={`p-1.5 rounded ${drawMode === 'ray' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'}`} title={t.drawRay}>
+                 <button onClick={() => setDrawMode('ray')} className={`p-1.5 rounded ${drawMode === 'ray' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'}`}>
                     <Minus className="w-4 h-4" />
                  </button>
                  <div className="w-px bg-slate-700 mx-1"></div>
-                 <button onClick={() => setDrawings([])} className="p-1.5 rounded text-red-400 hover:bg-red-500/20 hover:text-red-300" title={t.clearDraw}>
+                 <button onClick={() => setDrawings([])} className="p-1.5 rounded text-red-400 hover:bg-red-500/20 hover:text-red-300">
                     <Eraser className="w-4 h-4" />
                  </button>
              </div>
         </div>
       </div>
-      
-      {/* CHART AREA */}
       <div className="relative w-full h-[500px] select-none group overflow-hidden bg-[#1e293b]">
         <div ref={chartContainerRef} className="w-full h-full" />
-        
-        {/* INTERACTIVE DRAWING OVERLAY */}
-        <div 
-           className={`absolute inset-0 z-10 outline-none ${drawMode !== 'cursor' ? 'cursor-crosshair' : 'cursor-default pointer-events-none'}`}
-           onMouseDown={handleMouseDown}
-           onMouseMove={handleMouseMove}
-        >
+        <div className={`absolute inset-0 z-10 outline-none ${drawMode !== 'cursor' ? 'cursor-crosshair' : 'cursor-default pointer-events-none'}`} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove}>
             <svg className="w-full h-full overflow-visible pointer-events-none">
-                {/* Completed Drawings */}
                 {drawings.map((d) => {
                     const c1 = getPixelCoords(d.p1.time, d.p1.price);
                     const c2 = getPixelCoords(d.p2.time, d.p2.price);
                     if (!c1 || !c2) return null;
-                    
-                    if (d.type === 'line') {
-                        return <line key={d.id} x1={c1.x} y1={c1.y} x2={c2.x} y2={c2.y} stroke="#facc15" strokeWidth="2" />;
-                    }
-                    if (d.type === 'ray') {
-                        // Draw horizontal ray across screen
-                        return <line key={d.id} x1={0} y1={c1.y} x2="100%" y2={c1.y} stroke="#f472b6" strokeWidth="2" strokeDasharray="5,5" />;
-                    }
+                    if (d.type === 'line') return <line key={d.id} x1={c1.x} y1={c1.y} x2={c2.x} y2={c2.y} stroke="#facc15" strokeWidth="2" />;
+                    if (d.type === 'ray') return <line key={d.id} x1={0} y1={c1.y} x2="100%" y2={c1.y} stroke="#f472b6" strokeWidth="2" strokeDasharray="5,5" />;
                     return null;
                 })}
-
-                {/* Current Drawing Preview */}
                 {currentDrawing && currentDrawing.p1 && currentDrawing.p2 && (
                     (() => {
                         const c1 = getPixelCoords(currentDrawing.p1!.time, currentDrawing.p1!.price);
                         const c2 = getPixelCoords(currentDrawing.p2!.time, currentDrawing.p2!.price);
                         if (!c1 || !c2) return null;
-
-                        if (currentDrawing.type === 'line') {
-                            return <line x1={c1.x} y1={c1.y} x2={c2.x} y2={c2.y} stroke="#facc15" strokeWidth="2" opacity={0.6} />;
-                        }
-                        if (currentDrawing.type === 'ray') {
-                            return <line x1={0} y1={c1.y} x2="100%" y2={c1.y} stroke="#f472b6" strokeWidth="2" strokeDasharray="5,5" opacity={0.6} />;
-                        }
+                        if (currentDrawing.type === 'line') return <line x1={c1.x} y1={c1.y} x2={c2.x} y2={c2.y} stroke="#facc15" strokeWidth="2" opacity={0.6} />;
+                        if (currentDrawing.type === 'ray') return <line x1={0} y1={c1.y} x2="100%" y2={c1.y} stroke="#f472b6" strokeWidth="2" strokeDasharray="5,5" opacity={0.6} />;
                     })()
                 )}
             </svg>
         </div>
-
-        {/* Legend Overlay */}
         <div className="absolute top-4 left-4 pointer-events-none z-20 flex flex-col gap-1 text-[10px] font-mono">
-            {showEMA && (
+            {showEMA && data.length > 0 && (
                 <>
-                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-blue-400"><div className="w-2 h-0.5 bg-blue-500"></div> EMA 50</div>
-                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-orange-400"><div className="w-2 h-0.5 bg-orange-500"></div> EMA 200</div>
+                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-blue-400 border border-blue-500/20">
+                    <div className="w-2 h-0.5 bg-blue-500"></div> EMA 50: {formatValue(calculateEMA(data, 50).pop()?.value || 0)}
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-orange-400 border border-orange-500/20">
+                    <div className="w-2 h-0.5 bg-orange-500"></div> EMA 200: {formatValue(calculateEMA(data, 200).pop()?.value || 0)}
+                  </div>
                 </>
             )}
             {showBB && (
-                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-green-400"><div className="w-2 h-0.5 border-t border-green-500 border-dashed"></div> BB (20, 2)</div>
+                  <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-0.5 rounded text-green-400 border border-green-500/20">
+                    <div className="w-2 h-0.5 border-t border-green-500 border-dashed"></div> BB (20, 2)
+                  </div>
             )}
         </div>
-
       </div>
     </div>
   );

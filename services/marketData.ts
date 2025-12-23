@@ -3,27 +3,46 @@ import { MarketCandle } from "../types";
 
 export const fetchMarketHistory = async (symbol: string = 'BTC'): Promise<MarketCandle[]> => {
   try {
-    // UPDATED: CryptoCompare API has a strict limit of 2000 data points per request for free tier.
-    // 2000 minutes is approx 33.3 hours. This is sufficient for 5M and 15M strategies 
-    // and provides "recent" 1H context.
-    // Attempting 10080 (7 days) causes "limit is larger than max value" error.
-    const limit = 2000; 
-    const response = await fetch(`https://min-api.cryptocompare.com/data/v2/histominute?fsym=${symbol}&tsym=USD&limit=${limit}`);
+    const cleanSymbol = symbol.trim().toUpperCase();
+    // Reducing limit to 1440 (24 hours * 60 minutes) to stay well within API payload and rate limits
+    const limit = 1440; 
+    const response = await fetch(`https://min-api.cryptocompare.com/data/v2/histominute?fsym=${cleanSymbol}&tsym=USD&limit=${limit}`);
+    
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
     const json = await response.json();
     
     if (json.Response === 'Success' && json.Data && json.Data.Data) {
       return json.Data.Data.map((item: any) => ({
-        time: item.time, // Already in seconds (Unix timestamp)
+        time: item.time,
         open: item.open,
         high: item.high,
         low: item.low,
         close: item.close,
-        volume: item.volumeto, // Use quote volume (USD volume)
+        volume: item.volumeto,
       }));
+    } else if (json.Response === 'Error') {
+        // Fallback for symbols that might not have minute data - try hourly
+        const hourlyResponse = await fetch(`https://min-api.cryptocompare.com/data/v2/histohour?fsym=${cleanSymbol}&tsym=USD&limit=24`);
+        const hourlyJson = await hourlyResponse.json();
+        if (hourlyJson.Response === 'Success' && hourlyJson.Data && hourlyJson.Data.Data) {
+            return hourlyJson.Data.Data.map((item: any) => ({
+                time: item.time,
+                open: item.open,
+                high: item.high,
+                low: item.low,
+                close: item.close,
+                volume: item.volumeto,
+            }));
+        }
+        throw new Error(json.Message || 'Symbol not found or data unavailable');
     }
-    throw new Error(json.Message || 'Failed to fetch market data');
+    throw new Error('Unexpected API response format');
   } catch (error) {
     console.error("Market Data API Error:", error);
-    return [];
+    // Rethrow to allow App.tsx to handle the error state
+    throw error;
   }
 };

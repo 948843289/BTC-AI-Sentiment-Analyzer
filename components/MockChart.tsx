@@ -54,7 +54,6 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
   const maxPrice = Math.max(...prices);
   const range = maxPrice - minPrice;
   
-  // Dynamic scaling padding
   const yDomain = [minPrice - (range * 0.1), maxPrice + (range * 0.1)];
   
   const startPrice = prices[0];
@@ -64,8 +63,9 @@ export const MockChart: React.FC<MockChartProps> = ({ priceChangePercent, data: 
   const strokeColor = isPositive ? '#22c55e' : '#ef4444'; 
   const gradientColor = isPositive ? '#22c55e' : '#ef4444';
 
-  // Tooltip price formatter with high precision support
   const formatTooltipPrice = (value: number) => {
+    if (value === 0) return '0.00';
+    if (value < 0.000001) return value.toFixed(10);
     if (value < 0.0001) return value.toFixed(8);
     if (value < 0.01) return value.toFixed(6);
     if (value < 1) return value.toFixed(4);

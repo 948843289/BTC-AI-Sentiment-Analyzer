@@ -19,7 +19,8 @@ import { RiskRadar } from './components/RiskRadar';
 import { MarketNarrative } from './components/MarketNarrative';
 import { OnChainDigest } from './components/OnChainDigest';
 import { PersonalizedStrategy } from './components/PersonalizedStrategy';
-import { RefreshCw, Newspaper, ExternalLink, Bot, Globe, Search, Link as LinkIcon, Quote, ArrowRight, Zap, ChevronLeft, TrendingUp, TrendingDown, Info, Home, Radar, ShieldCheck } from 'lucide-react';
+// Added AlertTriangle to imports to fix error on line 355
+import { RefreshCw, Newspaper, ExternalLink, Bot, Globe, Search, Link as LinkIcon, Quote, ArrowRight, Zap, ChevronLeft, TrendingUp, TrendingDown, Info, Home, Radar, ShieldCheck, AlertTriangle } from 'lucide-react';
 
 const App: React.FC = () => {
   const [hasStarted, setHasStarted] = useState(false);
@@ -36,26 +37,33 @@ const App: React.FC = () => {
 
   const t = translations[lang] || translations['en'];
 
-  // 用户点击按钮才加载市场全景分析
   const handleLoadOverview = async () => {
     setOverviewLoading(true);
+    setError(null);
     try {
       const result = await getMarketOverview(lang);
       setOverview(result);
     } catch (e) {
       console.error(e);
-      setError(lang === 'zh' ? "获取市场概览失败" : "Failed to load market overview");
+      setError(lang === 'zh' ? "获取市场概览失败，请检查网络后重试" : "Failed to load market overview, please check your connection.");
     } finally {
       setOverviewLoading(false);
     }
   };
 
+  // 极高精度格式化逻辑
   const formatDisplayPrice = (val: number | string) => {
     const num = typeof val === 'string' ? parseFloat(val.replace(/[^0-9.]/g, '')) : val;
     if (isNaN(num) || num === 0) return typeof val === 'string' ? val : '0.00';
-    if (num < 0.0001) return num.toFixed(10);
-    if (num < 0.01) return num.toFixed(8);
+    
+    // 针对不同量级的币种采用不同的有效数字保留策略
+    if (num < 0.00000001) return num.toFixed(12);
+    if (num < 0.000001) return num.toFixed(10);
+    if (num < 0.0001) return num.toFixed(8);
+    if (num < 0.01) return num.toFixed(7);
     if (num < 1) return num.toFixed(6);
+    if (num < 10) return num.toFixed(4);
+    
     return num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
@@ -63,14 +71,15 @@ const App: React.FC = () => {
     if (!targetSymbol) return;
     setStatus(LoadingState.LOADING);
     setError(null);
-    setSymbol(targetSymbol.toUpperCase());
+    const cleanSymbol = targetSymbol.trim().toUpperCase();
+    setSymbol(cleanSymbol);
     setLang(targetLang);
     setHasStarted(true);
 
     try {
       const [aiResult, historyData] = await Promise.all([
-        analyzeCryptoMarket(targetSymbol, targetLang),
-        fetchMarketHistory(targetSymbol)
+        analyzeCryptoMarket(cleanSymbol, targetLang),
+        fetchMarketHistory(cleanSymbol)
       ]);
       
       let finalResult = aiResult;
@@ -80,10 +89,9 @@ const App: React.FC = () => {
         const prevPrice = historyData[0].close; 
         const changePercent = ((latestPrice - prevPrice) / prevPrice) * 100;
         const sign = changePercent >= 0 ? '+' : '';
-        const aiPriceValue = parseFloat(aiResult.currentPrice.replace(/[^0-9.]/g, ''));
-        const displayPrice = (aiPriceValue > 0 && aiResult.currentPrice.length > 10) 
-            ? aiResult.currentPrice 
-            : `$${formatDisplayPrice(latestPrice)}`;
+        
+        // 使用极高精度格式化价格
+        const displayPrice = `$${formatDisplayPrice(latestPrice)}`;
 
         finalResult = {
             ...aiResult,
@@ -96,7 +104,7 @@ const App: React.FC = () => {
       setStatus(LoadingState.SUCCESS);
     } catch (err) {
       console.error(err);
-      setError(targetLang === 'zh' ? "分析失败。请检查币种符号是否正确，或稍后重试。" : "Analysis failed. Check symbol or try again.");
+      setError(targetLang === 'zh' ? "数据抓取或 AI 分析失败。请检查币种符号(如 BTC)是否正确，或稍后重试。" : "Analysis or data fetch failed. Please check the symbol (e.g., BTC) and your connection.");
       setStatus(LoadingState.ERROR);
     }
   };
@@ -117,6 +125,7 @@ const App: React.FC = () => {
     setData(null);
     setStatus(LoadingState.IDLE);
     setSearchInput('');
+    setError(null);
   };
 
   const getSmartLink = (item: { url?: string; title?: string; source?: string; event?: string }) => {
@@ -130,7 +139,6 @@ const App: React.FC = () => {
     };
   };
 
-  // --- VIEW: LANDING PAGE ---
   if (!hasStarted) {
     return (
       <div className="min-h-screen bg-[#0f172a] text-slate-50 font-sans flex flex-col relative overflow-hidden selection:bg-indigo-500/30 pb-20">
@@ -151,7 +159,6 @@ const App: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full">
-                {/* Left: Search & Language */}
                 <div className="lg:col-span-4 space-y-6">
                     <div className="bg-slate-800/40 backdrop-blur-xl p-8 rounded-[2rem] border border-slate-700/50 shadow-2xl">
                         <form onSubmit={handleLandingSubmit} className="space-y-6">
@@ -188,6 +195,11 @@ const App: React.FC = () => {
                                 <Zap className="w-5 h-5 fill-current" />
                                 {t.startAnalysis}
                             </button>
+                            {error && (
+                                <div className="p-4 bg-red-500/10 border border-red-500/50 rounded-xl text-red-400 text-xs font-bold animate-pulse text-center">
+                                    {error}
+                                </div>
+                            )}
                         </form>
                     </div>
 
@@ -201,7 +213,6 @@ const App: React.FC = () => {
                     )}
                 </div>
 
-                {/* Right: Manual Overview Trigger or Display */}
                 <div className="lg:col-span-8">
                     {!overview && !overviewLoading ? (
                         <div className="bg-slate-800/20 border-2 border-dashed border-slate-700/50 rounded-[2.5rem] p-12 flex flex-col items-center justify-center text-center space-y-8 h-full min-h-[400px]">
@@ -238,7 +249,6 @@ const App: React.FC = () => {
                         </div>
                     ) : overview ? (
                         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-700">
-                            {/* Summary Card */}
                             <div className="bg-slate-800/40 p-8 rounded-[2.5rem] border border-slate-700/50 shadow-2xl">
                                 <div className="flex justify-between items-center mb-6">
                                     <h3 className="text-slate-500 text-xs font-black uppercase tracking-widest flex items-center gap-2">
@@ -249,9 +259,7 @@ const App: React.FC = () => {
                                 <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap">{overview.summary}</p>
                             </div>
 
-                            {/* Long/Short Grid */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {/* Top Longs */}
                                 <div className="bg-emerald-500/5 p-6 rounded-[2rem] border border-emerald-500/20">
                                     <h4 className="text-emerald-400 text-xs font-black uppercase tracking-widest mb-4 flex items-center gap-2">
                                         <TrendingUp className="w-4 h-4" /> {t.topLongs}
@@ -269,7 +277,6 @@ const App: React.FC = () => {
                                     </div>
                                 </div>
 
-                                {/* Top Shorts */}
                                 <div className="bg-rose-500/5 p-6 rounded-[2rem] border border-rose-500/20">
                                     <h4 className="text-rose-400 text-xs font-black uppercase tracking-widest mb-4 flex items-center gap-2">
                                         <TrendingDown className="w-4 h-4" /> {t.topShorts}
@@ -307,7 +314,6 @@ const App: React.FC = () => {
     );
   }
 
-  // --- VIEW: DASHBOARD ---
   return (
     <div className="min-h-screen bg-[#0b1120] text-slate-50 p-4 md:p-10 font-sans selection:bg-indigo-500/30">
       <div className="max-w-7xl mx-auto">
@@ -344,6 +350,17 @@ const App: React.FC = () => {
             </div>
             <p className="text-2xl font-black text-white">{t.analyzing}</p>
           </div>
+        ) : error ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="p-6 bg-red-500/10 border border-red-500/20 rounded-3xl max-w-lg mb-8">
+                    <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+                    <h2 className="text-2xl font-black text-white mb-2">{lang === 'zh' ? '分析出现错误' : 'Analysis Error'}</h2>
+                    <p className="text-slate-400 font-bold">{error}</p>
+                </div>
+                <button onClick={handleGoBack} className="flex items-center gap-2 px-8 py-4 bg-slate-800 hover:bg-indigo-600 rounded-2xl border border-slate-700 transition-all text-white font-black uppercase tracking-widest shadow-2xl">
+                    <ChevronLeft className="w-5 h-5" /> {lang === 'zh' ? '返回首页重新输入' : 'Back to Home'}
+                </button>
+            </div>
         ) : data ? (
           <div className="space-y-8 pb-20 animate-in fade-in slide-in-from-bottom-6 duration-700">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
